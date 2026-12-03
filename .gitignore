@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env/
+*.egg-info/
+
+# Build outputs
+out/
+*.apk
+*.apk.idsig
+*.ipk
+*.wgt
+
+# Local config and signing (never commit)
+config.properties
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+*.key
+.env
+.env.*
+
+# IDE / editors
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# High-res source artwork (not required to build; the used wallpaper is backgrounds/Riviera.jpg)
+/originals/

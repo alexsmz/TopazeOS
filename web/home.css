@@ -1,0 +1,492 @@
+/*
+ * TopazeOS home screen on a 1920 x 1080 stage: a glass bar with six apps near the bottom, the next row of apps peeking
+ * under it, and a small clock and logo pill at the top right. Down from the bar slides the bar to the top and opens
+ * the grid of every other app (weather, prices and the inputs are apps too). Light by day, dark from sunset to sunrise.
+ * Only transform and opacity animate. The bars use backdrop-filter where the TV has it (webOS 6 and newer) and a
+ * translucent glass where it doesn't.
+ */
+@font-face {
+  font-family: 'Inter';
+  src: url('fonts/InterVariable.ttf') format('truetype');
+  font-weight: 100 900;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;   /* the bars around the stage when the window isn't 16:9 */
+}
+
+body {
+  font-family: 'Inter', 'LG Smart UI', 'Helvetica Neue', Arial, sans-serif;
+  color: #1D1D1F;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; outline: none; }
+
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  overflow: clip;   /* where known: nothing can scroll the stage (see the scroll guard in home.js) */
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+}
+
+.layer { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+/* Symbols: Material Symbols as white PNGs, tinted by the background color. */
+.sym {
+  display: inline-block;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  background-color: currentColor;
+}
+
+/* MARK: - Background: the first pick's photo when there is one, very blurred and almost white (almost black at night). */
+
+#sky { background: #EBEBEF; }
+#sky .grad { position: absolute; left: 0; top: 0; width: 100%; height: 100%; -webkit-transition: opacity 2s; transition: opacity 2s; }
+#sky .day { background: -webkit-linear-gradient(top, #F5F5F7, #E2E2E7); background: linear-gradient(#F5F5F7, #E2E2E7); }
+#sky .night { background: -webkit-linear-gradient(top, #1C1C1E, #0B0B0D); background: linear-gradient(#1C1C1E, #0B0B0D); opacity: 0; }
+#sky canvas { position: absolute; left: -4%; top: -4%; width: 108%; height: 108%; opacity: 0; -webkit-transition: opacity 0.8s; transition: opacity 0.8s; }
+#sky canvas.on { opacity: 1; }
+#sky .veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(245, 245, 247, 0.74); -webkit-transition: background-color 2s; transition: background-color 2s; }
+.night #sky .day { opacity: 0; }
+.night #sky .night { opacity: 1; }
+.night #sky .veil { background: rgba(11, 11, 13, 0.78); }
+/* A chosen photo: shown as it is, under a light shade by day and a deeper one at night. */
+#photo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-size: cover; background-position: center; opacity: 0; -webkit-transition: opacity 0.6s; transition: opacity 0.6s; }
+#photo.on { opacity: 1; }
+/* The grid is open: the whole wallpaper blurs, at the same size. A backdrop blur repeats the picture's edge instead of
+   fading to the light sky behind it (no white borders), and only its opacity animates. */
+#blur { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px); -webkit-transition: opacity 0.4s; transition: opacity 0.4s; }
+.grid-mode #blur { opacity: 1; }
+.has-photo #sky .veil { background: rgba(0, 0, 0, 0.12); }
+.night.has-photo #sky .veil { background: rgba(0, 0, 0, 0.38); }
+
+/* MARK: - Moving parts: the bar slides to the top when the grid opens; the grid slides up under it. */
+
+/* Each part is its own stack, so a focused tile (z-index) never shows over a sheet or the screensaver. The layers span
+   the screen, so only their tiles take the pointer. */
+#grid { z-index: 1; }
+#home { z-index: 2; }
+#profile { z-index: 2; }
+.sheet { z-index: 3; }
+#saver { z-index: 4; }
+
+#grid, #home { pointer-events: none; }
+#grid .tile, #tiles .tile, #platter { pointer-events: auto; }
+
+#home, #grid {
+  -webkit-transition: -webkit-transform 0.38s cubic-bezier(0.32, 0.72, 0.2, 1), opacity 0.28s;
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.2, 1), opacity 0.28s;
+}
+.grid-mode #home { -webkit-transform: translateY(-724px); transform: translateY(-724px); }
+/* The focused app is on the bottom row: the bar goes up with the grid (70px, LAST_ROW_LIFT in home.js). */
+.grid-mode.grid-low #home { -webkit-transform: translateY(-794px); transform: translateY(-794px); }
+
+/* MARK: - Pill at the top right: the time and the TopazeOS logo. Not focusable. */
+
+#profile {
+  position: absolute;
+  left: 1720px;
+  top: 50px;
+  width: 150px;
+  height: 60px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(30px) saturate(1.3);
+  backdrop-filter: blur(30px) saturate(1.3);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  color: #1D1D1F;
+  -webkit-transform-origin: 100% 0;
+  transform-origin: 100% 0;
+  -webkit-transition: opacity 0.2s, -webkit-transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), background-color 0.2s;
+  transition: opacity 0.2s, transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), background-color 0.2s;
+}
+.grid-mode #profile { opacity: 0; pointer-events: none; }
+/* The time stays inside Figma's 60 x 20 box. */
+#profile .time { position: absolute; left: 23px; top: 20px; width: 60px; height: 20px; text-align: center; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 20px; white-space: nowrap; font-feature-settings: 'tnum'; }
+#profile .avatar {
+  position: absolute;
+  left: 94px;
+  top: 5px;
+  width: 50px;
+  height: 50px;
+  border-radius: 25px;
+  object-fit: cover;
+}
+.night #profile {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+}
+.has-photo #profile { color: #FFF; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
+/* Focused (↑ from the bar), the pill grows a third (150 x 60 becomes 200 x 80) and lights up; open, the menu takes its place. */
+#profile.focus, .night #profile.focus, .has-photo #profile.focus {
+  -webkit-transform: scale(1.3333);
+  transform: scale(1.3333);
+  background: rgba(255, 255, 255, 0.6);   /* still the blurred glass, only lighter */
+  color: #1D1D1F;
+  text-shadow: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+#profile.open { opacity: 0; pointer-events: none; -webkit-transform: scale(0.85); transform: scale(0.85); -webkit-transition-duration: 0.12s; transition-duration: 0.12s; }
+/* the menu closed: the pill pops back with a bounce */
+#profile.pop { -webkit-transition: opacity 0.1s 0.08s, -webkit-transform 0.4s 0.08s cubic-bezier(0.22, 1.25, 0.36, 1), background-color 0.2s; transition: opacity 0.1s 0.08s, transform 0.4s 0.08s cubic-bezier(0.22, 1.25, 0.36, 1), background-color 0.2s; }
+
+/* MARK: - Profile menu: four quick actions on glass, 638 x 471 where the pill is */
+
+#pmenu {
+  position: absolute;
+  left: 1232px;
+  top: 50px;
+  width: 638px;
+  height: 471px;
+  box-sizing: border-box;
+  border-radius: 40px;
+  z-index: 3;
+  /* The bar's clear glass (Figma's white is only where the blur goes). */
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(40px) saturate(1.3);
+  backdrop-filter: blur(40px) saturate(1.3);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  color: rgba(30, 30, 30, 0.85);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-transform-origin: 100% 0;
+  transform-origin: 100% 0;
+  -webkit-transform: scale(0.3);
+  transform: scale(0.3);
+  /* closing: quick, straight into the pill (the pill is the one that bounces) */
+  -webkit-transition: opacity 0.14s, -webkit-transform 0.18s cubic-bezier(0.4, 0, 0.9, 0.6), visibility 0s 0.18s;
+  transition: opacity 0.14s, transform 0.18s cubic-bezier(0.4, 0, 0.9, 0.6), visibility 0s 0.18s;
+}
+/* opening: it overshoots its size a little and settles back */
+#pmenu.open {
+  opacity: 1; visibility: visible; pointer-events: auto; -webkit-transform: none; transform: none;
+  -webkit-transition: opacity 0.1s, -webkit-transform 0.4s cubic-bezier(0.22, 1.25, 0.36, 1), visibility 0s;
+  transition: opacity 0.1s, transform 0.4s cubic-bezier(0.22, 1.25, 0.36, 1), visibility 0s;
+}
+.night #pmenu {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.night #pmenu, .has-photo #pmenu { color: #FFF; }
+#pmenu .pm-tile {
+  position: absolute;
+  width: 276px;
+  height: 261px;
+  border-radius: 25px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.28);
+  -webkit-transition: background-color 0.13s;
+  transition: background-color 0.13s;
+}
+.night #pmenu .pm-tile, .has-photo #pmenu .pm-tile { background: rgba(255, 255, 255, 0.14); }
+#pmenu .pm-power, #pmenu .pm-audio { left: 24px; }
+#pmenu .pm-saver, #pmenu .pm-wifi { left: 336px; }
+#pmenu .pm-power, #pmenu .pm-saver { top: 26px; }
+#pmenu .pm-audio, #pmenu .pm-wifi { top: 323px; height: 120px; }
+#pmenu .pm-tile.focus, .night #pmenu .pm-tile.focus, .has-photo #pmenu .pm-tile.focus { background: rgba(255, 255, 255, 0.62); color: rgba(30, 30, 30, 0.85); }
+#pmenu .pm-name { font-size: 30px; font-weight: 500; line-height: 54px; white-space: nowrap; }
+#pmenu .pm-name.long { font-size: 24px; }
+#pmenu .pm-icon { position: absolute; display: block; }
+.night #pmenu .pm-tile:not(.focus):not(.pm-wifi) .pm-icon, .has-photo #pmenu .pm-tile:not(.focus):not(.pm-wifi) .pm-icon { -webkit-filter: invert(1); filter: invert(1); }
+#pmenu .pm-power .pm-icon, #pmenu .pm-saver .pm-icon { left: 50%; top: 48px; height: 130px; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
+#pmenu .pm-power .pm-icon { width: 125px; }
+#pmenu .pm-saver .pm-icon { width: 129px; }
+#pmenu .pm-power .pm-name, #pmenu .pm-saver .pm-name { position: absolute; left: 0; right: 0; top: 187px; text-align: center; }
+#pmenu .pm-audio .pm-icon { left: 49px; top: 37px; width: 51px; height: 50px; }
+#pmenu .pm-audio .pm-name { position: absolute; left: 119px; top: 33px; }
+#pmenu .pm-wifi .pm-icon { left: 32px; top: 32px; width: 70px; height: 50px; }
+#pmenu .pm-text { position: absolute; left: 121px; top: 24px; right: 10px; }
+#pmenu .pm-text .pm-name { line-height: 36px; }
+#pmenu .pm-sub { font-size: 25px; font-weight: 500; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* MARK: - Bar: the glass bar with six apps; focused, a tile grows 22% (250 x 150 becomes 306 x 184). */
+
+#platter {
+  position: absolute;
+  top: 784px;
+  height: 230px;
+  border-radius: 60px;
+  /* Clear glass: the blur does the work, the tint stays faint so the photo shows through. */
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(40px) saturate(1.3);
+  backdrop-filter: blur(40px) saturate(1.3);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.night #platter {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+#tiles {
+  position: absolute;
+  left: 0;
+  top: 0;
+  -webkit-transition: -webkit-transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.tile {
+  position: absolute;
+  width: 250px;
+  height: 150px;
+  border-radius: 28px;
+  color: #FFF;
+  box-shadow: 0 1px 4px 1px rgba(0, 0, 0, 0.25);
+  -webkit-transition: -webkit-transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.2s, opacity 0.3s;
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.2s, opacity 0.3s;
+}
+/* The face clips to the rounded corners (the tile itself doesn't, so its label can sit below it). */
+.tile .face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 28px; overflow: hidden; }
+.tile img { position: absolute; left: 50%; top: 50%; max-width: 76%; max-height: 62%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); }
+/* a logo lifted off the TV's icon (home.js): as large as the tile allows */
+.tile img.art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none; -webkit-transform: none; transform: none; object-fit: cover; display: block; }
+.tile img.logo { width: 70%; height: 50%; max-width: none; max-height: none; object-fit: contain; }
+.tile .word {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 50%;
+  margin-top: -20px;
+  height: 40px;
+  line-height: 40px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* TopazeOS's own tiles (weather, prices, inputs, settings): a symbol and a name. */
+.tile .bsym { position: absolute; left: 50%; top: 26px; width: 58px; height: 58px; margin-left: -29px; }
+/* An input with a signal: a small green dot, instead of dimming the ones without. */
+.tile .live { position: absolute; right: 14px; top: 14px; width: 12px; height: 12px; border-radius: 6px; background: #34C759; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.tile .bname { position: absolute; left: 10px; right: 10px; top: 98px; text-align: center; font-size: 27px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .face::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  height: 50%;
+  background: -webkit-linear-gradient(top, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+  background: linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+  opacity: 0;
+  -webkit-transition: opacity 0.17s;
+  transition: opacity 0.17s;
+}
+.tile.focus { -webkit-transform: scale(1.224); transform: scale(1.224); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34); z-index: 2; }
+.tile.focus .face::after { opacity: 1; }
+/* Lifted by a long press: bigger, with a deeper shadow. Only the transform animates. */
+body .tile.focus.lift { -webkit-transform: scale(1.32); transform: scale(1.32); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
+.night .tile { box-shadow: 0 1px 4px 1px rgba(0, 0, 0, 0.45); }
+.night .tile.focus { box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
+/* The name of the focused tile in the grid, below it. */
+.tile .label {
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  top: 160px;
+  text-align: center;
+  font-size: 21px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #1D1D1F;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  -webkit-transition: opacity 0.17s;
+  transition: opacity 0.17s;
+}
+.tile.focus .label { opacity: 1; }
+.night .tile .label { color: #F5F5F7; }
+.has-photo .tile .label { color: #FFF; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); }
+.more { position: absolute; width: 17px; height: 17px; color: rgba(0, 0, 0, 0.6); }
+.more.back { -webkit-transform: scaleX(-1); transform: scaleX(-1); }
+.night .more { color: rgba(255, 255, 255, 0.8); }
+
+/* MARK: - Info sheets: weather and prices */
+
+.glass {
+  background: -webkit-linear-gradient(top, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.66));
+  background: linear-gradient(rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.66));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+.night .glass {
+  background: -webkit-linear-gradient(top, rgba(38, 38, 42, 0.78), rgba(17, 17, 19, 0.64));
+  background: linear-gradient(rgba(38, 38, 42, 0.78), rgba(17, 17, 19, 0.64));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1.5px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+/* On its own sheet the panel is solid: the grid under the dark veil mustn't show through. */
+#info .panel { background: #F5F5F7; }
+.night #info .panel { background: #1E1E22; }
+.panel { position: absolute; top: 330px; height: 300px; border-radius: 30px; overflow: hidden; color: #1D1D1F; }
+.night .panel { color: #F5F5F7; }
+.panel .head { position: absolute; left: 34px; top: 30px; font-size: 25px; font-weight: 600; color: #6E6E73; white-space: nowrap; }
+.panel .side { position: absolute; right: 34px; top: 33px; font-size: 21px; font-weight: 500; color: #8E8E93; white-space: nowrap; }
+.night .panel .head { color: rgba(255, 255, 255, 0.7); }
+.night .panel .side { color: rgba(255, 255, 255, 0.6); }
+
+#weather .now { position: absolute; left: 34px; top: 82px; height: 100px; white-space: nowrap; }
+#weather .now .sym { width: 56px; height: 56px; vertical-align: 12px; margin-right: 18px; }
+#weather .now .temp { font-size: 100px; font-weight: 300; line-height: 100px; font-feature-settings: 'tnum'; }
+#weather .cond { position: absolute; left: 34px; top: 192px; font-size: 29px; font-weight: 500; white-space: nowrap; }
+#weather .range { position: absolute; left: 34px; top: 236px; font-size: 23px; font-weight: 500; color: #6E6E73; white-space: nowrap; font-feature-settings: 'tnum'; }
+#weather .split { position: absolute; left: 391px; top: 34px; bottom: 34px; width: 2px; background: rgba(0, 0, 0, 0.1); }
+#weather .hours { position: absolute; left: 422px; right: 30px; top: 74px; height: 140px; }
+#weather .hour { position: absolute; top: 0; text-align: center; font-feature-settings: 'tnum'; }
+#weather .hour .t { font-size: 22px; font-weight: 500; color: #6E6E73; }
+#weather .hour .sym { display: block; width: 30px; height: 30px; margin: 22px auto 18px; }
+#weather .hour .d { font-size: 26px; font-weight: 500; }
+#weather .hour .low { margin-left: 6px; font-size: 22px; color: #6E6E73; }
+#weather .sun { position: absolute; left: 422px; top: 236px; font-size: 23px; font-weight: 500; color: #6E6E73; white-space: nowrap; }
+#weather .sun .sym { width: 22px; height: 22px; vertical-align: -3px; margin-right: 10px; }
+#weather .sun span { margin-right: 36px; }
+.night #weather .range, .night #weather .hour .t, .night #weather .hour .low, .night #weather .sun { color: rgba(255, 255, 255, 0.68); }
+.night #weather .split { background: rgba(255, 255, 255, 0.14); }
+
+#prices .coin { position: absolute; left: 34px; right: 34px; height: 40px; font-size: 29px; font-weight: 500; white-space: nowrap; }
+#prices .coin svg { position: absolute; left: 2px; top: 6px; width: 26px; height: 26px; fill: #6E6E73; }
+#prices .coin .n { position: absolute; left: 50px; top: 0; }
+#prices .coin .p { position: absolute; right: 128px; top: 1px; font-size: 26px; font-feature-settings: 'tnum'; }
+#prices .coin .c { position: absolute; right: 0; top: 2px; width: 108px; height: 34px; line-height: 34px; border-radius: 17px; text-align: center; font-size: 21px; font-weight: 600; font-feature-settings: 'tnum'; }
+#prices .up { color: #248A3D; background: rgba(36, 138, 61, 0.2); }
+#prices .down { color: #D70015; background: rgba(215, 0, 21, 0.2); }
+.night #prices .coin svg { fill: rgba(255, 255, 255, 0.8); }
+.night #prices .up { color: #30D158; background: rgba(48, 209, 88, 0.2); }
+.night #prices .down { color: #FF453A; background: rgba(255, 69, 58, 0.2); }
+
+/* MARK: - Sheets over the home screen: weather, prices, Settings, Shelf */
+
+.sheet {
+  background: rgba(0, 0, 0, 0.66);
+  color: #FFF;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none; /* while it fades out, the pointer goes to what's under it, not to its rows */
+  -webkit-transform: scale(1.04);
+  transform: scale(1.04);
+  -webkit-transition: opacity 0.24s, -webkit-transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s 0.3s;
+  transition: opacity 0.24s, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s 0.3s;
+}
+.sheet.open { opacity: 1; visibility: visible; pointer-events: auto; -webkit-transform: none; transform: none; -webkit-transition-delay: 0s; transition-delay: 0s; }
+/* a menu opened from Settings fades in over it, without the zoom */
+#shelfedit, #langpick { -webkit-transform: none; transform: none; }
+/* Settings' menu fades out while the menu opened from it fades in */
+.page .list { -webkit-transition: opacity 0.3s ease; transition: opacity 0.3s ease; }
+.page.open.under .list { opacity: 0; }
+.sheet h2 { position: absolute; left: 0; right: 0; top: 84px; margin: 0; text-align: center; font-size: 40px; font-weight: 600; }
+
+.box .title { font-size: 38px; font-weight: 700; padding: 6px 18px 18px; letter-spacing: -0.01em; }
+.box .title .sym { width: 36px; height: 36px; vertical-align: -5px; margin-right: 14px; color: rgba(255, 255, 255, 0.85); }
+.box .list { position: relative; overflow: hidden; }
+.box .rows { -webkit-transition: -webkit-transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.box .row { position: relative; height: 70px; margin-bottom: 8px; border-radius: 20px; font-size: 30px; font-weight: 600; line-height: 70px; padding: 0 24px; white-space: nowrap; -webkit-transition: background-color 0.13s; transition: background-color 0.13s; }
+.box .row.focus { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.box .row .value { position: absolute; right: 24px; top: 0; color: rgba(255, 255, 255, 0.92); font-weight: 500; }
+.box .row .value .chev { color: rgba(255, 255, 255, 0.35); margin: 0 10px; }
+.box .row .value .sym { width: 26px; height: 26px; vertical-align: -3px; }
+.box .row.dim { color: rgba(255, 255, 255, 0.4); }
+.box .hint { padding: 14px 18px 0; font-size: 22px; font-weight: 500; color: rgba(255, 255, 255, 0.5); }
+
+/* MARK: - Settings, Language and Shelf pages (class "page"): a dark gradient, the mark on the left, the rows on the right */
+
+.page {
+  background: -webkit-radial-gradient(30% 38%, ellipse farthest-corner, #50575B, #2C3235 62%, #23282B);
+  background: radial-gradient(ellipse farthest-corner at 30% 38%, #50575B, #2C3235 62%, #23282B);
+}
+.page .box { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.page .title { position: absolute; z-index: 3; left: 0; top: 46px; width: 1920px; padding: 0; text-align: center; font-size: 40px; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.5); }
+.page .mark {
+  position: absolute; left: 285px; top: 296px; width: 477px; height: 477px; border-radius: 112px;
+  background: -webkit-linear-gradient(top, #B4B7B9, #9DA0A3); background: linear-gradient(#B4B7B9, #9DA0A3);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+.page .mark img { position: absolute; left: 182px; top: 182px; width: 114px; height: 114px; }
+/* The zone reaches the top of the screen: rows that scroll up go under the title, fading out (the mask) and blurring
+   (.fade, Figma's Frame 321: the whole width, 140 px, blurrier toward the top). The first rows rest below 140 px, untouched. */
+.page .zone {
+  position: absolute; left: 1016px; top: 0; width: 774px; height: 1080px; overflow: hidden;
+  -webkit-mask-image: -webkit-linear-gradient(top, rgba(0, 0, 0, 0) 20px, rgba(0, 0, 0, 0.35) 70px, #000 140px);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 20px, rgba(0, 0, 0, 0.35) 70px, #000 140px);
+}
+.page .list { position: absolute; left: 40px; top: 0; width: 694px; }
+.page .rows { padding-top: 183px; }
+.page .fade { position: absolute; left: 0; top: 0; width: 1920px; height: 140px; pointer-events: none; }
+.page .fade u { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: url(frame321.png) 0 0 / 100% 100% no-repeat; }
+.page .fade i { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.page .fade i:nth-child(1) { -webkit-backdrop-filter: blur(1px);  backdrop-filter: blur(1px);  -webkit-mask-image: -webkit-linear-gradient(top, #000 60%, transparent 100%); mask-image: linear-gradient(to bottom, #000 60%, transparent 100%); }
+.page .fade i:nth-child(2) { -webkit-backdrop-filter: blur(2px);  backdrop-filter: blur(2px);  -webkit-mask-image: -webkit-linear-gradient(top, #000 45%, transparent 80%); mask-image: linear-gradient(to bottom, #000 45%, transparent 80%); }
+.page .fade i:nth-child(3) { -webkit-backdrop-filter: blur(4px);  backdrop-filter: blur(4px);  -webkit-mask-image: -webkit-linear-gradient(top, #000 30%, transparent 62%); mask-image: linear-gradient(to bottom, #000 30%, transparent 62%); }
+.page .fade i:nth-child(4) { -webkit-backdrop-filter: blur(8px);  backdrop-filter: blur(8px);  -webkit-mask-image: -webkit-linear-gradient(top, #000 15%, transparent 45%); mask-image: linear-gradient(to bottom, #000 15%, transparent 45%); }
+.page .fade i:nth-child(5) { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); -webkit-mask-image: -webkit-linear-gradient(top, #000 0%, transparent 28%); mask-image: linear-gradient(to bottom, #000 0%, transparent 28%); }
+.page .row { height: 60px; margin-bottom: 12px; border-radius: 16px; font-size: 28px; font-weight: 500; line-height: 60px; padding: 0 38px; background: rgba(255, 255, 255, 0.17); color: rgba(255, 255, 255, 0.88); }
+.page .row.focus { background: #FFF; color: #1D1D1F; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); }
+.page .row .value { right: 40px; font-size: 28px; color: rgba(255, 255, 255, 0.7); }
+.page .row.focus .value { color: #1D1D1F; }
+.page .row .value .chev { color: rgba(255, 255, 255, 0.4); }
+.page .row.focus .value .chev { color: rgba(0, 0, 0, 0.35); }
+.page .row.dim { color: rgba(255, 255, 255, 0.4); }
+.page .toggle { right: 28px; top: 8px; }
+.page .row.focus .toggle:not(.on) { background: #C9CBCF; }
+.page.under .title, #shelfedit:not(.open) .title, #langpick:not(.open) .title { opacity: 0; }
+#shelfedit, #langpick { background: none; }
+.page .hint { position: absolute; left: 225px; top: 810px; width: 597px; padding: 0; text-align: center; font-size: 24px; line-height: 34px; font-weight: 500; color: rgba(255, 255, 255, 0.5); }
+.toggle { position: absolute; right: 24px; top: 13px; width: 78px; height: 44px; border-radius: 22px; background: #3A3D45; -webkit-transition: background-color 0.14s; transition: background-color 0.14s; }
+.toggle::after { content: ''; position: absolute; left: 4px; top: 4px; width: 36px; height: 36px; border-radius: 18px; background: #FFF; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); -webkit-transition: -webkit-transform 0.14s; transition: transform 0.14s; }
+.toggle.on { background: #3FD69B; }
+.toggle.on::after { -webkit-transform: translateX(34px); transform: translateX(34px); }
+
+/* MARK: - Screensaver: the folder's photos, else a looping video, else the picks' photos */
+
+#saver { background: #000; opacity: 0; visibility: hidden; -webkit-transition: opacity 1.2s, visibility 0s 1.2s; transition: opacity 1.2s, visibility 0s 1.2s; }
+#saver.on { opacity: 1; visibility: visible; -webkit-transition-delay: 0s; transition-delay: 0s; }
+#saver .photo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-size: cover; background-position: center; opacity: 0; -webkit-transition: opacity 2.4s; transition: opacity 2.4s; }
+#saver .photo.on { opacity: 1; }
+#saver video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+/* The home screen's pill stays visible over the screensaver, on any wallpaper. */
+.saver-on #profile { z-index: 5; opacity: 1; color: #FFF; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
+
+/* MARK: - Toast */
+
+#toast {
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  max-width: 820px;
+  -webkit-transform: translate(-50%, -16px);
+  transform: translate(-50%, -16px);
+  padding: 18px 30px;
+  border-radius: 32px;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(17, 17, 19, 0.86);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  -webkit-transition: opacity 0.2s, -webkit-transform 0.2s;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 50;
+}
+#toast.on { opacity: 1; -webkit-transform: translate(-50%, 0); transform: translate(-50%, 0); }
+
+/* The Magic Remote's pointer: no text selection, no outlines. */
+* { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }

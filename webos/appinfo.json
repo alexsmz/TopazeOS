@@ -1,0 +1,15 @@
+{
+  "id": "io.topazeos",
+  "version": "1.2.0",
+  "vendor": "TopazeOS",
+  "type": "web",
+  "main": "index.html",
+  "title": "TopazeOS",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#78B5D6",
+  "resolution": "1920x1080",
+  "handlesRelaunch": true,
+  "disableBackHistoryAPI": true,
+  "requiredPermissions": ["applications", "applications.launcher"]
+}
